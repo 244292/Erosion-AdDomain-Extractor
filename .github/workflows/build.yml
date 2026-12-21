@@ -3,6 +3,9 @@ name: Build IPA
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-latest
@@ -12,11 +15,26 @@ jobs:
 
       - name: Build Erosion IPA
         run: |
+          sed -i '' '/update_altstore_source/d' ipabuild.sh
           chmod +x ipabuild.sh
           ./ipabuild.sh
+          ls -la *.ipa
+          shasum -a 256 *.ipa > Erosion-adextract.ipa.sha256
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Erosion-CN-IPA
-          path: Erosion_*.ipa
+          name: Erosion-AdDomain-Extractor-IPA
+          path: |
+            *.ipa
+            Erosion-adextract.ipa.sha256
+
+      - name: Publish Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IPA=$(ls *.ipa | head -1)
+          gh release create v1.0.11.1 "$IPA" Erosion-adextract.ipa.sha256 \
+            --title "Erosion 广告域名提取版 v1.0.11.1 · Ad Domain Extractor / 开屏广告 splash ad / 小火箭去广告规则导出 Shadowrocket adblock rules export" \
+            --notes-file RELEASE_NOTES.md || \
+          gh release upload v1.0.11.1 "$IPA" Erosion-adextract.ipa.sha256 --clobber
